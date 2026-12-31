@@ -51,6 +51,8 @@ const MOODS = ["😊 Great", "😐 Okay", "😔 Tough", "🤗 Grateful", "🔥 E
 export const JournalPage: React.FC = () => {
   const {
     journal,
+    tasks,
+    goals,
     addJournalEntry,
     updateJournalEntry,
     deleteJournalEntry,
@@ -283,7 +285,7 @@ export const JournalPage: React.FC = () => {
               {...form.register("title")}
               formError={form.formState.errors.title?.message}
             />
-            <SelectMood value={form.getValues("mood")} onChange={(v) => form.setValue("mood", v)} />
+            <SelectMood value={form.watch("mood")} onChange={(v) => form.setValue("mood", v)} />
           </div>
 
           <Textarea
@@ -295,20 +297,20 @@ export const JournalPage: React.FC = () => {
           />
           {aiSettings.enabled && (
             <Button
+              type="button"
               variant="outline"
               size="sm"
-onClick={() => {
-                  const content = form.getValues("content")
-                  generateStructuredJournal(content as string, aiSettings).then((result: any) => {
+              onClick={() => {
+                const content = form.getValues("content")
+                generateStructuredJournal(content as string, aiSettings).then((result) => {
                   form.setValue("title", result.title)
-                  form.setValue("mood", result.mood)
+                  form.setValue("mood", result.mood || "")
                   form.setValue("gratitude", result.gratitude)
                   form.setValue("highlights", result.highlights)
                   form.setValue("tags", result.tags)
-                  console.log("AI organized your entry! Review and edit below.")
                 })
               }}
-              disabled={!form.getValues("content")?.trim()}
+              disabled={!form.watch("content")?.trim()}
             >
               <Sparkles className="h-3.5 w-3.5 mr-1" /> Auto-Organize with AI
             </Button>
@@ -341,26 +343,27 @@ onClick={() => {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    const pendingTasks = useStore().tasks.filter((t) => !t.completed)
-                    const recentEntries = journal
+                    const pendingTasks = tasks.filter((t) => !t.completed)
+                    const recentEntries = [...journal]
                       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
                       .slice(0, 3)
                     generateReflectionPrompts(
                       {
                         mood: form.getValues("mood") as string | undefined,
-                        goals: useStore().goals,
+                        goals,
                         pendingTasks,
                         recentEntries,
                       },
                       aiSettings
                     ).then((result) => {
                       const prompts = result.prompts
-                      setActivePrompt(prompts[0])
-                      form.setValue(
-                        "content",
-                        prompts[0] + "\n\n" + (form.getValues("content") || "")
-                      )
-                      console.log("Refresh AI prompts!")
+                      if (prompts.length > 0) {
+                        setActivePrompt(prompts[0])
+                        form.setValue(
+                          "content",
+                          prompts[0] + "\n\n" + (form.getValues("content") || "")
+                        )
+                      }
                     })
                   }}
                 >
@@ -370,29 +373,29 @@ onClick={() => {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <TagInput
               label="Tags"
-              value={form.getValues("tags") as string[]}
+              value={form.watch("tags") || []}
               onAdd={(v) => addTag(v, "tags")}
               onRemove={(i) => removeTag("tags", i)}
             />
             <TagInput
               label="Gratitude"
-              value={form.getValues("gratitude") as string[]}
+              value={form.watch("gratitude") || []}
               onAdd={(v) => addTag(v, "gratitude")}
               onRemove={(i) => removeTag("gratitude", i)}
             />
             <TagInput
               label="Highlights"
-              value={form.getValues("highlights") as string[]}
+              value={form.watch("highlights") || []}
               onAdd={(v) => addTag(v, "highlights")}
               onRemove={(i) => removeTag("highlights", i)}
             />
           </div>
 
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => { form.reset(); setShowEntry(false); setEditingId(null) }}>
+            <Button type="button" variant="outline" onClick={() => { form.reset(); setShowEntry(false); setEditingId(null) }}>
               Cancel
             </Button>
             <Button variant="pink" type="submit">

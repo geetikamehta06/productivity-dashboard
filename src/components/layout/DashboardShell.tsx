@@ -104,10 +104,14 @@ const DashboardHome: React.FC = () => {
     habits,
     goals,
     quickNotes,
-    userName,
+    setQuickNotes,
+    updateGoal,
+    updateGoalProgress,
+    addFocusMinutes,
   } = useStore()
   const [quoteIndex, setQuoteIndex] = useState(0)
   const [isDark, setIsDark] = useState(false)
+  const [noteSaved, setNoteSaved] = useState(false)
 
   useEffect(() => {
     const timer = setInterval(() => setQuoteIndex((i) => (i + 1) % QUOTES.length), 8000)
@@ -126,14 +130,15 @@ const DashboardHome: React.FC = () => {
             <Quote className="h-6 w-6" />
           </div>
           <div className="flex-1">
-            <p className={`text-xl font-serif italic text-${isDark ? "pink-100" : "plum-900"} leading-relaxed`}>
+            <p className={cn("text-xl font-serif italic leading-relaxed", isDark ? "text-pink-100" : "text-plum-900")}>
               “{QUOTES[quoteIndex].text}”
             </p>
-            <p className={`mt-2 text-sm font-medium text-${isDark ? "pink-200" : "plum-700"}`}>
+            <p className={cn("mt-2 text-sm font-medium", isDark ? "text-pink-200" : "text-plum-700")}>
               — {QUOTES[quoteIndex].author}
             </p>
           </div>
           <button
+            type="button"
             onClick={() => setIsDark(!isDark)}
             className="p-2 rounded-full bg-white/80 hover:bg-white text-plum-600 transition-colors"
             aria-label="Toggle theme"
@@ -144,7 +149,7 @@ const DashboardHome: React.FC = () => {
       </Card>
 
       {/* Quick stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard label="Tasks" value={tasks.length} completed={tasks.filter((t) => t.completed).length} icon={<CheckCircle2 className="h-5 w-5 text-pink-600" />} />
         <StatCard label="Journal" value={journal.length} icon={<BookOpen className="h-5 w-5 text-purple-600" />} />
         <StatCard label="Bookmarks" value={bookmarks.length} icon={<SaveIcon className="h-5 w-5 text-blue-600" />} />
@@ -155,27 +160,34 @@ const DashboardHome: React.FC = () => {
         {/* Daily Goals */}
         <GoalsCard
           goals={goals}
-          updateGoal={(id: string, patch: Partial<Goal>) => useStore().updateGoal(id, patch)}
-          updateGoalProgress={(id: string, current: number) => useStore().updateGoalProgress(id, current)}
+          updateGoal={updateGoal}
+          updateGoalProgress={updateGoalProgress}
         />
 
         {/* Pomodoro Timer - wired to addFocusMinutes */}
-        <PomodoroTimer addFocusMinutes={useStore().addFocusMinutes} />
+        <PomodoroTimer addFocusMinutes={addFocusMinutes} />
 
         {/* Quick Notes - wired to Zustand quickNotes */}
-        <Card>
+        <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Music className="h-4 w-4 text-pink-500" /> Quick Notes
+            <CardTitle className="flex items-center justify-between text-lg">
+              <span className="flex items-center gap-2">
+                <Music className="h-4 w-4 text-pink-500" /> Quick Notes
+              </span>
+              {noteSaved && <span className="text-xs font-normal text-emerald-600">Saved</span>}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <TextareaQuick
               value={quickNotes}
-              onChange={(e) => useStore().setQuickNotes(e.target.value)}
+              onChange={(e) => {
+                setQuickNotes(e.target.value)
+                setNoteSaved(false)
+              }}
               onSave={() => {
-                  console.log("Quick note saved!")
-                }}
+                setNoteSaved(true)
+                setTimeout(() => setNoteSaved(false), 2000)
+              }}
             />
           </CardContent>
         </Card>
@@ -281,26 +293,29 @@ const SettingsPage: React.FC = () => {
     aiSettings,
     updateAISettings,
     quickNotes,
+    tasks,
+    journal,
+    bookmarks,
+    habits,
+    goals,
   } = useStore()
   const [exporting, setExporting] = useState(false)
   const [importing, setImporting] = useState(false)
   const [showAiSettings, setShowAiSettings] = useState(false)
+  const [draftProvider, setDraftProvider] = useState<"gemini" | "openai" | "none">(aiSettings.provider)
+  const [draftEnabled, setDraftEnabled] = useState(aiSettings.enabled)
+  const [draftApiKey, setDraftApiKey] = useState(aiSettings.apiKey)
+  const [savedMsg, setSavedMsg] = useState(false)
 
   const handleExport = () => {
     setExporting(true)
-    const data: {
-      tasks: Task[]
-      journal: JournalEntry[]
-      bookmarks: Bookmark[]
-      habits: Habit[]
-      quickNotes: string
-      exportedAt: string
-    } = {
-      tasks: useStore().tasks,
-      journal: useStore().journal,
-      bookmarks: useStore().bookmarks,
-      habits: useStore().habits,
-      quickNotes: useStore().quickNotes,
+    const data = {
+      tasks,
+      journal,
+      bookmarks,
+      habits,
+      goals,
+      quickNotes,
       exportedAt: new Date().toISOString(),
     }
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })
@@ -321,17 +336,16 @@ const SettingsPage: React.FC = () => {
     reader.onload = (ev) => {
       try {
         const parsed = JSON.parse(ev.target?.result as string)
-        localStorage.setItem(
-          "productivity-dashboard-v1",
-          JSON.stringify({
-            tasks: parsed.tasks || [],
-            journal: parsed.journal || [],
-            bookmarks: parsed.bookmarks || [],
-            habits: parsed.habits || [],
-            quickNotes: parsed.quickNotes || "",
-          })
-        )
-        window.location.reload()
+        const payload = parsed.state || parsed
+        useStore.setState({
+          tasks: payload.tasks || [],
+          journal: payload.journal || [],
+          bookmarks: payload.bookmarks || [],
+          habits: payload.habits || [],
+          goals: payload.goals || [],
+          quickNotes: payload.quickNotes || "",
+        })
+        alert("Backup imported successfully!")
       } catch {
         alert("Invalid backup file")
       } finally {
@@ -341,14 +355,22 @@ const SettingsPage: React.FC = () => {
     reader.readAsText(file)
   }
 
-  const handleAiSettingsSave = (patch: {
-    provider?: "gemini" | "openai" | "none"
-    enabled?: boolean
-    apiKey?: string
-  }) => {
-    updateAISettings(patch)
+  const openAiSettings = () => {
+    setDraftProvider(aiSettings.provider)
+    setDraftEnabled(aiSettings.enabled)
+    setDraftApiKey(aiSettings.apiKey)
+    setShowAiSettings(true)
+  }
+
+  const handleAiSettingsSave = () => {
+    updateAISettings({
+      provider: draftProvider,
+      enabled: draftEnabled,
+      apiKey: draftApiKey.trim(),
+    })
     setShowAiSettings(false)
-    console.log("AI settings updated!")
+    setSavedMsg(true)
+    setTimeout(() => setSavedMsg(false), 2000)
   }
 
   return (
@@ -356,91 +378,86 @@ const SettingsPage: React.FC = () => {
       <h2 className="text-xl font-semibold text-plum-900 serif">Settings</h2>
 
       {/* User Name */}
-      <div className="space-y-4">
-        <label className="flex items-center gap-3 cursor-pointer">
-          <input
-            type="text"
-            value={userName}
-            onChange={(e) => setUserName(e.target.value)}
-            className="flex-1 px-3 py-2 border border-plum-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500"
-          />
-          <span className="text-sm text-plum-700">Your name</span>
-        </label>
+      <div className="space-y-2">
+        <label className="block text-xs font-medium text-plum-700">Your name</label>
+        <input
+          type="text"
+          value={userName}
+          onChange={(e) => setUserName(e.target.value)}
+          className="w-full px-3 py-2 border border-plum-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-pink-500"
+        />
       </div>
 
       {/* AI Companion Settings */}
-      <button
-        onClick={() => setShowAiSettings(true)}
-        className="flex items-center gap-2 text-sm text-plum-600 hover underline"
-      >
-        AI Companion
-        <Sun className="h-3.5 w-3.5" />
-      </button>
+      <div className="flex items-center gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={openAiSettings}
+        >
+          <Sun className="h-3.5 w-3.5 mr-1.5 text-pink-500" />
+          Configure AI Companion
+        </Button>
+        {savedMsg && <span className="text-xs text-emerald-600">AI settings saved</span>}
+      </div>
 
       {showAiSettings && (
-        <div className="border border-plum-200 rounded-xl p-6 bg-white">
-          <h3 className="text-sm font-semibold text-plum-900 mb-4 uppercase tracking-wider">AI Companion</h3>
+        <div className="border border-plum-200 rounded-xl p-6 bg-white space-y-4">
+          <h3 className="text-sm font-semibold text-plum-900 uppercase tracking-wider">AI Companion</h3>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-plum-700">Provider</label>
+              <label className="block text-xs font-medium text-plum-700 mb-1.5">Provider</label>
               <div className="flex gap-2">
-                <button
-                  onClick={() => handleAiSettingsSave({ provider: "none" })}
-                  className={cn(
-                    "flex-1 py-2 rounded text-xs transition-colors",
-                    aiSettings.provider === "none"
-                      ? "bg-pink-500 text-white"
-                      : "text-plum-500 hover:bg-pink-50"
-                  )}
-                >
-                  None
-                </button>
-                <button
-                  onClick={() => handleAiSettingsSave({ provider: "gemini" })}
-                  className={cn(
-                    "flex-1 py-2 rounded text-xs transition-colors",
-                    aiSettings.provider === "gemini"
-                      ? "bg-pink-500 text-white"
-                      : "text-plum-500 hover:bg-pink-50"
-                  )}
-                >
-                  Gemini
-                </button>
+                {(["none", "gemini", "openai"] as const).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setDraftProvider(p)}
+                    className={cn(
+                      "flex-1 py-2 rounded-lg text-xs font-medium capitalize border transition-colors",
+                      draftProvider === p
+                        ? "bg-pink-500 text-white border-pink-500"
+                        : "text-plum-600 border-plum-200 hover:bg-pink-50"
+                    )}
+                  >
+                    {p}
+                  </button>
+                ))}
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-plum-700">AI Enabled</label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={aiSettings.enabled}
-                  onChange={(e) => handleAiSettingsSave({ enabled: e.target.checked })}
-                  className="rounded bg-pink-500"
+                  checked={draftEnabled}
+                  onChange={(e) => setDraftEnabled(e.target.checked)}
+                  className="rounded accent-pink-500"
                 />
-                <span className="text-plum-700">Enable AI features</span>
+                <span className="text-sm text-plum-700">Enable AI features</span>
               </label>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-plum-700">API Key</label>
+              <label className="block text-xs font-medium text-plum-700 mb-1">API Key</label>
               <input
                 type="password"
-                value={aiSettings.apiKey?.slice(0, 4) || ""}
-                onChange={(e) => handleAiSettingsSave({ apiKey: e.target.value })}
+                value={draftApiKey}
+                onChange={(e) => setDraftApiKey(e.target.value)}
                 className="w-full px-3 py-2 border border-plum-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500"
                 placeholder="Enter your API key (BYOK)"
               />
-              <p className="mt-2 text-xs text-muted">
-                Bring Your Own Key - stored locally only
+              <p className="mt-1.5 text-xs text-muted">
+                Bring Your Own Key — stored locally in your browser only.
               </p>
             </div>
           </div>
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setShowAiSettings(false)}>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setShowAiSettings(false)}>
               Cancel
             </Button>
-            <Button variant="pink" onClick={() => handleAiSettingsSave({})}>
+            <Button type="button" variant="pink" onClick={handleAiSettingsSave}>
               Save
             </Button>
           </div>
