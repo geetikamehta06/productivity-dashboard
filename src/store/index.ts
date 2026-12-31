@@ -16,7 +16,7 @@ export type { Task, JournalEntry, Bookmark, Habit, Goal, TaskCategory, TaskPrior
 const STORAGE_KEY = "productivity-dashboard-v1"
 
 const now = () => new Date().toISOString()
-const id = () => crypto.randomUUID?.() ?? Math.random().toString(36).slice(2)
+const id: () => string = () => crypto.randomUUID?.() ?? Math.random().toString(36).slice(2)
 
 type DashboardState = {
   tasks: Task[]
@@ -46,11 +46,26 @@ type DashboardState = {
 
   goals: Goal[]
   addGoal: (goal: Omit<Goal, "id">) => void
+  updateGoal: (id: string, patch: Partial<Goal>) => void
   updateGoalProgress: (id: string, current: number) => void
   deleteGoal: (id: string) => void
 
   focusMinutes: number
   addFocusMinutes: (minutes: number) => void
+
+  userName: string
+  setUserName: (name: string) => void
+
+  quickNotes: string
+  setQuickNotes: (notes: string) => void
+
+  aiSettings: {
+    provider: "gemini" | "openai" | "none"
+    apiKey: string
+    enabled: boolean
+    redactTags: string[]
+  }
+  updateAISettings: (patch: Partial<DashboardState["aiSettings"]>) => void
 }
 
 export const useStore = create<DashboardState>()(
@@ -58,6 +73,27 @@ export const useStore = create<DashboardState>()(
     (set, get) => ({
       tasks: [],
       taskFilter: "all",
+      userName: "Alex",
+      setUserName: (name: string) => set({ userName: name }),
+
+      quickNotes: "",
+      setQuickNotes: (notes: string) => set({ quickNotes: notes }),
+
+      aiSettings: {
+        provider: "none",
+        apiKey: "",
+        enabled: false,
+        redactTags: [],
+      },
+      updateAISettings: (patch) =>
+        set((state) => ({
+          aiSettings: { ...state.aiSettings, ...patch },
+        })),
+
+      updateGoal: (id: string, patch: Partial<Goal>) =>
+        set((state) => ({
+          goals: state.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)),
+        })),
 
       addTask: (task) =>
         set((state) => ({

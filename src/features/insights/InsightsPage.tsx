@@ -1,13 +1,24 @@
+import { useState } from "react"
 import { ResponsiveContainer, PieChart, Pie, Tooltip } from "recharts"
 import { useStore, getCompletionRate, getTasksByCategory, getTasksByPriority } from "@/store"
 import type { Task, TaskCategory, TaskPriority } from "@/types"
 import { BarChart3, Clock, CheckCircle2, BookOpen } from "lucide-react"
+import { Sparkles } from "lucide-react"
 import { formatRelative, cn } from "@/lib/utils"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card"
 import { Badge } from "@/components/ui/Badge"
+import { Button } from "@/components/ui/Button"
+import { generateWeeklyDigest } from "@/lib/ai"
 
 export const InsightsPage: React.FC = () => {
-  const { tasks, journal, habits, focusMinutes } = useStore()
+  const {
+    tasks,
+    journal,
+    habits,
+    focusMinutes,
+    goals,
+    aiSettings,
+  } = useStore()
 
   const completionRate = getCompletionRate(tasks)
   const completedTasks = tasks.filter((t) => t.completed).length
@@ -31,16 +42,66 @@ export const InsightsPage: React.FC = () => {
     Other: "#9ca3af",
   }
 
+  const [digest, setDigest] = useState<{
+    summary: string
+    gratitudeThemes: string[]
+    encouragement: string | null
+  } | null>(null)
+
+  const generateDigest = async () => {
+    if (!aiSettings.enabled || aiSettings.provider === "none") {
+      console.log("AI not enabled. Add API key in Settings to generate digest.")
+      return
+    }
+    setDigest(null)
+    console.log("Generating weekly digest...")
+    const data = {
+      journal,
+      goals,
+      tasks,
+      habits,
+      focusMinutes,
+    }
+    const result = await generateWeeklyDigest(data, aiSettings)
+    setDigest(result)
+    console.log("Weekly digest generated!")
+  }
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-plum-900 serif">Weekly Insights</h1>
-          <p className="text-muted text-sm">
-            A look at your productivity this week.
-          </p>
-        </div>
-      </div>
+      {/* Weekly AI Reflection */}
+      {aiSettings.enabled && aiSettings.provider !== "none" && (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-pink-500" /> Weekly AI Reflection
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="py-4">
+            {digest ? (
+              <div>
+                <p className="text-sm text-muted mb-2">{digest.summary}</p>
+                <div className="text-xs text-plum-500 mb-3">
+                  Gratitude themes: {digest.gratitudeThemes.join(", ") || "none noted"}
+                </div>
+                <p className="text-sm font-medium text-plum-900">{digest.encouragement || ""}</p>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-muted">No digest yet.</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={generateDigest}
+                  disabled={focusMinutes < 5}
+                >
+                  {focusMinutes < 5 ? "Complete focus sessions first" : "Generate Digest"}
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Key metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">

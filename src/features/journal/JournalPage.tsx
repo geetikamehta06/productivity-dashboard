@@ -15,6 +15,7 @@ import {
   X,
   ArrowRight,
 } from "lucide-react"
+import { Sparkles, RefreshCw, Heart } from "lucide-react"
 import { useStore, JournalEntry, getFilteredTasks } from "@/store"
 import { formatRelative, formatDate, cn, initials } from "@/lib/utils"
 import { Button } from "@/components/ui/Button"
@@ -24,6 +25,7 @@ import { Badge, TagBadge } from "@/components/ui/Badge"
 import { Modal } from "@/components/ui/Modal"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/Card"
 import CalendarComponent from "react-calendar"
+import { generateStructuredJournal, generateReflectionPrompts } from "@/lib/ai"
 
 const journalSchema = z.object({
   title: z.string().min(1, "Title is required").max(200),
@@ -52,6 +54,7 @@ export const JournalPage: React.FC = () => {
     addJournalEntry,
     updateJournalEntry,
     deleteJournalEntry,
+    aiSettings,
   } = useStore()
 
   const [viewMode, setViewMode] = useState<"list" | "calendar">("list")
@@ -221,13 +224,21 @@ export const JournalPage: React.FC = () => {
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-lg font-semibold text-plum-900">Journal Calendar</h2>
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={() => {}}>
+              <Button variant="outline" size="sm" onClick={() => {
+    const d = new Date(selectedDate || today)
+    d.setMonth(d.getMonth() - 1)
+    setSelectedDate(d.toISOString().split("T")[0])
+  }}>
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <span className="text-sm font-medium text-plum-700">
                 {new Date(selectedDate || today).toLocaleDateString(undefined, { month: "long", year: "numeric" })}
               </span>
-              <Button variant="outline" size="sm" onClick={() => {}}>
+              <Button variant="outline" size="sm" onClick={() => {
+    const d = new Date(selectedDate || today)
+    d.setMonth(d.getMonth() + 1)
+    setSelectedDate(d.toISOString().split("T")[0])
+  }}>
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
@@ -282,6 +293,26 @@ export const JournalPage: React.FC = () => {
             {...form.register("content")}
             formError={form.formState.errors.content?.message}
           />
+          {aiSettings.enabled && (
+            <Button
+              variant="outline"
+              size="sm"
+onClick={() => {
+                  const content = form.getValues("content")
+                  generateStructuredJournal(content as string, aiSettings).then((result: any) => {
+                  form.setValue("title", result.title)
+                  form.setValue("mood", result.mood)
+                  form.setValue("gratitude", result.gratitude)
+                  form.setValue("highlights", result.highlights)
+                  form.setValue("tags", result.tags)
+                  console.log("AI organized your entry! Review and edit below.")
+                })
+              }}
+              disabled={!form.getValues("content")?.trim()}
+            >
+              <Sparkles className="h-3.5 w-3.5 mr-1" /> Auto-Organize with AI
+            </Button>
+          )}
 
           <div className="space-y-3">
             <h3 className="text-sm font-semibold text-plum-900 uppercase tracking-wider">Reflection Prompts</h3>
@@ -289,6 +320,7 @@ export const JournalPage: React.FC = () => {
               {REFLECTION_PROMPTS.map((prompt) => (
                 <button
                   key={prompt}
+                  type="button"
                   onClick={() => {
                     setActivePrompt(prompt)
                     form.setValue("content", prompt + "\n\n" + (form.getValues("content") || ""))
@@ -303,6 +335,38 @@ export const JournalPage: React.FC = () => {
                   {prompt}
                 </button>
               ))}
+              {aiSettings.enabled && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const pendingTasks = useStore().tasks.filter((t) => !t.completed)
+                    const recentEntries = journal
+                      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+                      .slice(0, 3)
+                    generateReflectionPrompts(
+                      {
+                        mood: form.getValues("mood") as string | undefined,
+                        goals: useStore().goals,
+                        pendingTasks,
+                        recentEntries,
+                      },
+                      aiSettings
+                    ).then((result) => {
+                      const prompts = result.prompts
+                      setActivePrompt(prompts[0])
+                      form.setValue(
+                        "content",
+                        prompts[0] + "\n\n" + (form.getValues("content") || "")
+                      )
+                      console.log("Refresh AI prompts!")
+                    })
+                  }}
+                >
+                  <RefreshCw className="h-3.5 w-3.5 mr-1" /> Refresh Prompts
+                </Button>
+              )}
             </div>
           </div>
 
@@ -361,6 +425,21 @@ const JournalEntryCard: React.FC<JournalEntryCardProps> = ({ entry, onEdit, onDe
             <Badge key={tag} variant="secondary" className="text-xs">{tag}</Badge>
           ))}
           {entry.mood && <span className="text-xs text-muted">{entry.mood}</span>}
+          {entry.gratitude.length > 0 && (
+            <span className="flex items-center gap-1 text-xs">
+              <Heart className="h-2.5 w-2.5 text-pink-500" />
+              {entry.gratitude.map((g, i) => (
+                <span key={i} className="text-pink-600">✨ {g}</span>
+              ))}
+            </span>
+          )}
+          {entry.highlights.length > 0 && (
+            <span className="flex items-center gap-1 text-xs">
+              {entry.highlights.map((h, i) => (
+                <span key={i} className="text-amber-500">🔖 {h}</span>
+              ))}
+            </span>
+          )}
         </div>
       </div>
       <div className="border-t border-plum-100 bg-pink-50 px-5 py-3 flex justify-between items-center">
@@ -388,6 +467,7 @@ const SelectMood: React.FC<MoodOptionProps> = ({ value, onChange }) => {
         {MOODS.map((mood) => (
           <button
             key={mood}
+            type="button"
             onClick={() => onChange(mood)}
             className={cn(
               "flex-1 py-2 rounded-lg text-xs font-medium border transition-colors",
@@ -420,14 +500,21 @@ const TagInput: React.FC<TagInputProps> = ({ label, value, onAdd, onRemove }) =>
         {value.map((tag, i) => (
           <span key={i} className="flex items-center gap-1.5 rounded-full border border-plum-200 bg-pink-50 text-plum-700 px-2 py-1 text-xs">
             {tag}
-            <button onClick={() => onRemove(i)} className="ml-1 hover:text-pink-600">×</button>
+            <button
+              type="button"
+              onClick={() => onRemove(i)}
+              className="ml-1 hover:text-pink-600"
+            >
+              ×
+            </button>
           </span>
         ))}
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          onKeyPress={(e) => {
+          onKeyDown={(e) => {
             if (e.key === "Enter") {
+              e.preventDefault()
               onAdd(input)
               setInput("")
             }

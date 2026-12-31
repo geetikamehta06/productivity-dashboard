@@ -6,8 +6,11 @@ import { ResearchPage } from "@/features/research/ResearchPage"
 import { HabitsPage } from "@/features/habits/HabitsPage"
 import { CalendarPage } from "@/features/calendar/CalendarPage"
 import { InsightsPage } from "@/features/insights/InsightsPage"
+import { GoalsCard } from "@/features/goals/GoalsCard"
 import { useStore } from "@/store"
 import { Quote, Play, Pause, SkipForward, SkipBack, Music, Sun, Moon, BookOpen } from "lucide-react"
+import { Goal } from "@/types"
+import { Task, JournalEntry, Bookmark, Habit } from "@/types"
 import { Button } from "@/components/ui/Button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card"
 import { Badge } from "@/components/ui/Badge"
@@ -40,7 +43,22 @@ const placeholderPages: Record<Section, React.FC> = {
 export const DashboardShell: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [activeSection, setActiveSection] = useState<Section>("dashboard")
-  const [userName] = useState("Alex")
+
+  const {
+    userName,
+    quickNotes,
+    setQuickNotes,
+    tasks,
+    journal,
+    bookmarks,
+    habits,
+    aiSettings,
+    updateAISettings,
+    goals,
+    updateGoal,
+    updateGoalProgress,
+    focusMinutes,
+  } = useStore()
 
   const Page = placeholderPages[activeSection]
 
@@ -79,7 +97,15 @@ const QUOTES = [
 ]
 
 const DashboardHome: React.FC = () => {
-  const { tasks, journal, bookmarks, habits } = useStore()
+  const {
+    tasks,
+    journal,
+    bookmarks,
+    habits,
+    goals,
+    quickNotes,
+    userName,
+  } = useStore()
   const [quoteIndex, setQuoteIndex] = useState(0)
   const [isDark, setIsDark] = useState(false)
 
@@ -127,41 +153,32 @@ const DashboardHome: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Daily Goals */}
+        <GoalsCard
+          goals={goals}
+          updateGoal={(id: string, patch: Partial<Goal>) => useStore().updateGoal(id, patch)}
+          updateGoalProgress={(id: string, current: number) => useStore().updateGoalProgress(id, current)}
+        />
+
+        {/* Pomodoro Timer - wired to addFocusMinutes */}
+        <PomodoroTimer addFocusMinutes={useStore().addFocusMinutes} />
+
+        {/* Quick Notes - wired to Zustand quickNotes */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Sun className="h-4 w-4 text-amber-500" /> Daily Goals
+              <Music className="h-4 w-4 text-pink-500" /> Quick Notes
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex items-center justify-between p-3 bg-plum-50 rounded-xl border border-plum-100">
-              <span className="text-sm text-plum-700">Focus on today's priorities</span>
-              <Badge variant="pink" className="text-xs">Set goals</Badge>
-            </div>
-            <div className="text-xs text-muted text-center py-2">
-              Add daily goals from the To-Do tab to track progress here.
-            </div>
+          <CardContent>
+            <TextareaQuick
+              value={quickNotes}
+              onChange={(e) => useStore().setQuickNotes(e.target.value)}
+              onSave={() => {
+                  console.log("Quick note saved!")
+                }}
+            />
           </CardContent>
         </Card>
-
-        {/* Pomodoro Timer */}
-        <PomodoroTimer />
-      </div>
-
-      {/* Quick Notes */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Music className="h-4 w-4 text-pink-500" /> Quick Notes
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <TextareaQuick />
-        </CardContent>
-      </Card>
-
-      <div className="text-center py-8">
-        <p className="text-xs text-muted">Your personal digital planner • Built with care</p>
       </div>
     </div>
   )
@@ -185,7 +202,7 @@ function SaveIcon({ className }: { className?: string }) { return <svg className
 function HeartIcon({ className }: { className?: string }) { return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg> }
 function CheckCircle2({ className }: { className?: string }) { return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg> }
 
-const PomodoroTimer: React.FC = () => {
+const PomodoroTimer: React.FC<{ addFocusMinutes: (minutes: number) => void }> = ({ addFocusMinutes }) => {
   const [seconds, setSeconds] = useState(25 * 60)
   const [isRunning, setIsRunning] = useState(false)
   const [mode, setMode] = useState<"work" | "break">("work")
@@ -196,13 +213,15 @@ const PomodoroTimer: React.FC = () => {
       intervalRef.current = window.setInterval(() => setSeconds((s) => s - 1), 1000)
     } else if (seconds === 0) {
       setIsRunning(false)
+      const completedMinutes = 25
+      addFocusMinutes(completedMinutes)
       setMode(mode === "work" ? "break" : "work")
       setSeconds(mode === "work" ? 5 * 60 : 25 * 60)
     }
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current)
     }
-  }, [isRunning, seconds, mode])
+  }, [isRunning, seconds, mode, addFocusMinutes])
 
   const mm = Math.floor(seconds / 60)
   const ss = seconds % 60
@@ -235,17 +254,20 @@ const PomodoroTimer: React.FC = () => {
   )
 }
 
-const TextareaQuick: React.FC = () => {
-  const [text, setText] = useState("")
+const TextareaQuick: React.FC<{
+  value: string
+  onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void
+  onSave: () => void
+}> = ({ value, onChange, onSave }) => {
   return (
     <div className="flex items-start gap-3">
       <textarea
-        value={text}
-        onChange={(e) => setText(e.target.value)}
+        value={value}
+        onChange={onChange}
         placeholder="Jot down a quick thought..."
         className="flex-1 h-24 px-4 py-3 text-sm text-plum-900 border border-plum-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 resize-none"
       />
-      <Button variant="pink" size="sm" onClick={() => setText("")} disabled={!text.trim()}>
+      <Button variant="pink" size="sm" onClick={onSave} disabled={!value.trim()}>
         Save
       </Button>
     </div>
@@ -253,13 +275,32 @@ const TextareaQuick: React.FC = () => {
 }
 
 const SettingsPage: React.FC = () => {
+  const {
+    userName,
+    setUserName,
+    aiSettings,
+    updateAISettings,
+    quickNotes,
+  } = useStore()
   const [exporting, setExporting] = useState(false)
   const [importing, setImporting] = useState(false)
+  const [showAiSettings, setShowAiSettings] = useState(false)
 
   const handleExport = () => {
     setExporting(true)
-    const data = {
-      tasks: JSON.parse(localStorage.getItem("productivity-dashboard-v1") || "{}"),
+    const data: {
+      tasks: Task[]
+      journal: JournalEntry[]
+      bookmarks: Bookmark[]
+      habits: Habit[]
+      quickNotes: string
+      exportedAt: string
+    } = {
+      tasks: useStore().tasks,
+      journal: useStore().journal,
+      bookmarks: useStore().bookmarks,
+      habits: useStore().habits,
+      quickNotes: useStore().quickNotes,
       exportedAt: new Date().toISOString(),
     }
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })
@@ -280,7 +321,16 @@ const SettingsPage: React.FC = () => {
     reader.onload = (ev) => {
       try {
         const parsed = JSON.parse(ev.target?.result as string)
-        localStorage.setItem("productivity-dashboard-v1", JSON.stringify(parsed.tasks || parsed))
+        localStorage.setItem(
+          "productivity-dashboard-v1",
+          JSON.stringify({
+            tasks: parsed.tasks || [],
+            journal: parsed.journal || [],
+            bookmarks: parsed.bookmarks || [],
+            habits: parsed.habits || [],
+            quickNotes: parsed.quickNotes || "",
+          })
+        )
         window.location.reload()
       } catch {
         alert("Invalid backup file")
@@ -291,15 +341,113 @@ const SettingsPage: React.FC = () => {
     reader.readAsText(file)
   }
 
+  const handleAiSettingsSave = (patch: {
+    provider?: "gemini" | "openai" | "none"
+    enabled?: boolean
+    apiKey?: string
+  }) => {
+    updateAISettings(patch)
+    setShowAiSettings(false)
+    console.log("AI settings updated!")
+  }
+
   return (
     <div className="max-w-md space-y-6">
       <h2 className="text-xl font-semibold text-plum-900 serif">Settings</h2>
+
+      {/* User Name */}
       <div className="space-y-4">
         <label className="flex items-center gap-3 cursor-pointer">
-          <input type="checkbox" className="rounded-full bg-pink-500" />
-          <span className="text-sm text-plum-700">Enable notifications</span>
+          <input
+            type="text"
+            value={userName}
+            onChange={(e) => setUserName(e.target.value)}
+            className="flex-1 px-3 py-2 border border-plum-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500"
+          />
+          <span className="text-sm text-plum-700">Your name</span>
         </label>
       </div>
+
+      {/* AI Companion Settings */}
+      <button
+        onClick={() => setShowAiSettings(true)}
+        className="flex items-center gap-2 text-sm text-plum-600 hover underline"
+      >
+        AI Companion
+        <Sun className="h-3.5 w-3.5" />
+      </button>
+
+      {showAiSettings && (
+        <div className="border border-plum-200 rounded-xl p-6 bg-white">
+          <h3 className="text-sm font-semibold text-plum-900 mb-4 uppercase tracking-wider">AI Companion</h3>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-plum-700">Provider</label>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => handleAiSettingsSave({ provider: "none" })}
+                  className={cn(
+                    "flex-1 py-2 rounded text-xs transition-colors",
+                    aiSettings.provider === "none"
+                      ? "bg-pink-500 text-white"
+                      : "text-plum-500 hover:bg-pink-50"
+                  )}
+                >
+                  None
+                </button>
+                <button
+                  onClick={() => handleAiSettingsSave({ provider: "gemini" })}
+                  className={cn(
+                    "flex-1 py-2 rounded text-xs transition-colors",
+                    aiSettings.provider === "gemini"
+                      ? "bg-pink-500 text-white"
+                      : "text-plum-500 hover:bg-pink-50"
+                  )}
+                >
+                  Gemini
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-plum-700">AI Enabled</label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={aiSettings.enabled}
+                  onChange={(e) => handleAiSettingsSave({ enabled: e.target.checked })}
+                  className="rounded bg-pink-500"
+                />
+                <span className="text-plum-700">Enable AI features</span>
+              </label>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-plum-700">API Key</label>
+              <input
+                type="password"
+                value={aiSettings.apiKey?.slice(0, 4) || ""}
+                onChange={(e) => handleAiSettingsSave({ apiKey: e.target.value })}
+                className="w-full px-3 py-2 border border-plum-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500"
+                placeholder="Enter your API key (BYOK)"
+              />
+              <p className="mt-2 text-xs text-muted">
+                Bring Your Own Key - stored locally only
+              </p>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setShowAiSettings(false)}>
+              Cancel
+            </Button>
+            <Button variant="pink" onClick={() => handleAiSettingsSave({})}>
+              Save
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Data Backup */}
       <div className="border border-plum-200 rounded-xl p-6 bg-white">
         <h3 className="text-sm font-semibold text-plum-900 mb-4 uppercase tracking-wider">Data Backup</h3>
         <div className="flex gap-3">
@@ -323,7 +471,7 @@ const SettingsPage: React.FC = () => {
           </div>
         </div>
         <p className="mt-3 text-xs text-muted">
-          Export saves all your tasks, journal entries, bookmarks, and habits to a JSON file.
+          Export saves all your tasks, journal entries, bookmarks, habits, and quick notes to a JSON file.
         </p>
       </div>
     </div>

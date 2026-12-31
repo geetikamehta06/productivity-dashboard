@@ -12,6 +12,20 @@ export interface Task {
   completed?: boolean
   completedAt?: string | null
   carriedFrom?: string | null
+  goalId?: string | null
+}
+
+export interface QuickNote {
+  id: string
+  content: string
+  createdAt: string
+}
+
+export interface AISettings {
+  provider: "gemini" | "openai" | "none"
+  apiKey: string
+  enabled: boolean
+  redactTags: string[]
 }
 
 export interface JournalEntry {
@@ -51,8 +65,8 @@ export interface Goal {
   title: string
   type: "daily" | "weekly"
   target: number
+  periodStart?: string
   current: number
-  periodStart: string
 }
 
 export interface SearchResult {
