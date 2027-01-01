@@ -278,7 +278,7 @@ export const JournalPage: React.FC = () => {
       {/* Entry Modal */}
       <Modal isOpen={showEntry} onClose={() => setShowEntry(false)} title={editingId ? "Edit Entry" : "New Journal Entry"}>
         <form
-          onSubmit={form.handleSubmit(handleSubmit)}
+          onSubmit={(e) => e.preventDefault()}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") {
               e.preventDefault()
@@ -406,7 +406,7 @@ export const JournalPage: React.FC = () => {
             <Button type="button" variant="outline" onClick={() => { form.reset(); setShowEntry(false); setEditingId(null) }}>
               Cancel
             </Button>
-            <Button variant="pink" type="submit">
+            <Button type="button" variant="pink" onClick={form.handleSubmit(handleSubmit)}>
               {editingId ? "Save Entry" : "Save Entry"}
             </Button>
           </div>
