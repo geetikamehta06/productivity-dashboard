@@ -280,11 +280,11 @@ export const JournalPage: React.FC = () => {
         <form
           onSubmit={form.handleSubmit(handleSubmit)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.target as HTMLElement).dataset.tagInput === "true") {
+            if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") {
               e.preventDefault()
             }
           }}
-          className="space-y-5 max-h-[70vh] overflow-y-auto overflow-x-hidden pr-1"
+          className="space-y-5 max-h-[65vh] overflow-y-auto overflow-x-hidden pr-1"
         >
           <div className="space-y-4">
             <Input
@@ -381,7 +381,7 @@ export const JournalPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4">
+          <div className="space-y-3">
             <TagInput
               label="Tags"
               value={form.watch("tags") || []}
@@ -481,7 +481,7 @@ const SelectMood: React.FC<MoodOptionProps> = ({ value, onChange }) => {
             type="button"
             onClick={() => onChange(mood)}
             className={cn(
-              "px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors",
+              "px-3 py-2 rounded-lg text-xs font-medium border transition-colors",
               value === mood
                 ? "bg-pink-50 text-pink-700 border-pink-200"
                 : "bg-white text-plum-600 border-plum-200 hover:bg-pink-50"
@@ -504,7 +504,7 @@ interface TagInputProps {
 
 const TagInput: React.FC<TagInputProps> = ({ label, value, onAdd, onRemove }) => {
   const [input, setInput] = useState("")
-  const handleAdd = () => {
+  const commit = () => {
     if (!input.trim()) return
     onAdd(input)
     setInput("")
@@ -514,7 +514,7 @@ const TagInput: React.FC<TagInputProps> = ({ label, value, onAdd, onRemove }) =>
       <label className="block text-xs font-medium text-plum-700">{label}</label>
       <div className="flex flex-wrap items-center gap-1.5">
         {value.map((tag, i) => (
-          <span key={i} className="inline-flex items-center gap-1.5 rounded-full border border-plum-200 bg-pink-50 text-plum-700 px-2.5 py-1 text-xs">
+          <span key={i} className="inline-flex items-center gap-1 rounded-full border border-plum-200 bg-pink-50 text-plum-700 px-2.5 py-1 text-xs">
             {tag}
             <button
               type="button"
@@ -527,23 +527,22 @@ const TagInput: React.FC<TagInputProps> = ({ label, value, onAdd, onRemove }) =>
         ))}
         <div className="flex items-center gap-1.5 flex-1 min-w-[140px]">
           <input
-            data-tag-input="true"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault()
                 e.stopPropagation()
-                handleAdd()
+                commit()
               }
             }}
-            placeholder="+ add & press Enter"
+            placeholder="+ add"
             className="flex-1 min-w-0 px-2.5 py-1.5 text-xs border border-plum-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-pink-500"
           />
           <button
             type="button"
-            onClick={handleAdd}
-            className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-plum-200 text-plum-700 hover:bg-pink-50"
+            onClick={commit}
+            className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-plum-200 text-plum-700 hover:bg-pink-50 shrink-0"
           >
             Add
           </button>

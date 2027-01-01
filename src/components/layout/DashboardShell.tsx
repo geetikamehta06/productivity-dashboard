@@ -61,7 +61,11 @@ export const DashboardShell: React.FC = () => {
       />
       <div className="flex-1 flex flex-col overflow-hidden relative">
         <div className="fixed inset-y-0 left-0 z-20 bg-black/20 backdrop-blur-sm hidden md:hidden" onClick={() => setSidebarOpen(false)} />
-        <Header onMenuClick={() => setSidebarOpen(true)} userName={userName} onNameChange={setUserName} />
+        <Header
+          onMenuClick={() => setSidebarOpen(true)}
+          userName={userName}
+          onUserNameChange={setUserName}
+        />
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <div className="max-w-6xl mx-auto">
             <h1 className="text-3xl font-bold text-plum-900 serif mb-2">{sectionLabels[activeSection]}</h1>

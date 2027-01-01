@@ -9,9 +9,8 @@ import {
   Settings,
   Menu,
   X,
+  Quote,
   Heart,
-  Pencil,
-  Check,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -90,7 +89,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 interface HeaderProps {
   onMenuClick: () => void
   userName?: string
-  onNameChange?: (name: string) => void
+  onUserNameChange?: (name: string) => void
 }
 
 function getGreeting(): string {
@@ -100,24 +99,29 @@ function getGreeting(): string {
   return "Good evening"
 }
 
-export const Header: React.FC<HeaderProps> = ({ onMenuClick, userName = "There", onNameChange }) => {
-  const [editing, setEditing] = useState(false)
+export const Header: React.FC<HeaderProps> = ({
+  onMenuClick,
+  userName = "There",
+  onUserNameChange,
+}) => {
+  const [editingName, setEditingName] = useState(false)
   const [draftName, setDraftName] = useState(userName)
 
-  const displayName = userName.trim() || "There"
-
-  const handleSave = () => {
+  const saveName = () => {
     const trimmed = draftName.trim()
-    if (trimmed && onNameChange) {
-      onNameChange(trimmed)
+    if (trimmed && onUserNameChange) {
+      onUserNameChange(trimmed)
+    } else {
+      setDraftName(userName)
     }
-    setEditing(false)
+    setEditingName(false)
   }
 
   return (
     <header className="px-6 py-4 bg-white/80 backdrop-blur border-b border-plum-100 sticky top-0 z-30">
       <div className="flex items-center justify-between">
         <button
+          type="button"
           onClick={onMenuClick}
           className="rounded-full p-2 hover:bg-pink-50 text-plum-600 transition-colors"
           aria-label="Open menu"
@@ -125,51 +129,47 @@ export const Header: React.FC<HeaderProps> = ({ onMenuClick, userName = "There",
           <Menu className="h-5 w-5" />
         </button>
         <div className="flex-1 flex justify-end">
-          {editing ? (
+          {editingName ? (
             <div className="flex items-center gap-2">
               <input
                 type="text"
                 value={draftName}
                 onChange={(e) => setDraftName(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") handleSave()
-                  if (e.key === "Escape") {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
+                    saveName()
+                  } else if (e.key === "Escape") {
                     setDraftName(userName)
-                    setEditing(false)
+                    setEditingName(false)
                   }
                 }}
-                placeholder="Enter your name"
+                onBlur={saveName}
                 autoFocus
-                className="px-3 py-1.5 text-sm text-plum-900 bg-white border border-pink-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500 w-40"
+                placeholder="Your name"
+                className="w-36 px-3 py-1.5 text-sm text-plum-900 border border-pink-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500"
               />
-              <button
-                type="button"
-                onClick={handleSave}
-                className="p-1.5 rounded-full bg-pink-500 text-white hover:bg-pink-600 transition-colors"
-                aria-label="Save name"
-              >
-                <Check className="h-4 w-4" />
-              </button>
             </div>
           ) : (
             <button
               type="button"
               onClick={() => {
                 setDraftName(userName)
-                setEditing(true)
+                setEditingName(true)
               }}
-              className="group flex items-center gap-3 rounded-xl px-2 py-1 hover:bg-pink-50/80 transition-colors text-right"
               title="Click to edit your name"
+              className="flex items-center gap-3 rounded-xl px-2 py-1 hover:bg-pink-50 transition-colors text-right"
             >
-              <div className="hidden sm:block">
-                <p className="text-sm font-medium text-plum-900 flex items-center justify-end gap-1.5">
-                  <span>{getGreeting()}, {displayName.split(" ")[0]}</span>
-                  <Pencil className="h-3 w-3 text-plum-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+              <div>
+                <p className="text-sm font-medium text-plum-900">
+                  {getGreeting()}, {userName.split(" ")[0]}
                 </p>
-                <p className="text-xs text-muted">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
+                <p className="text-xs text-muted">
+                  {new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+                </p>
               </div>
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-pink-400 to-pink-600 flex items-center justify-center text-white font-medium text-sm shadow-soft">
-                {displayName.charAt(0).toUpperCase()}
+              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-pink-400 to-pink-600 flex items-center justify-center text-white font-medium text-sm shadow-soft shrink-0">
+                {(userName.trim().charAt(0) || "U").toUpperCase()}
               </div>
             </button>
           )}
