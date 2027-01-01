@@ -140,35 +140,43 @@ export const InsightsPage: React.FC = () => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={topCategories.map(([cat, count]) => ({
-                      name: cat as string,
-                      value: count,
-                      fill: CATEGORY_COLORS[cat as string] || "#ec4899",
-                    }))}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={80}
-                  >
-                    <Tooltip />
-                  </Pie>
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="mt-4 space-y-2">
-              {topCategories.map(([cat, count]) => (
-                <div key={cat} className="flex items-center justify-between text-sm">
-                  <span className="text-plum-600">{cat}</span>
-                  <Badge variant="secondary" className="text-[10px]">{count}</Badge>
+            {topCategories.length === 0 ? (
+              <div className="h-64 flex items-center justify-center text-sm text-muted text-center">
+                No tasks yet. Add tasks to see your category breakdown.
+              </div>
+            ) : (
+              <>
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={topCategories.map(([cat, count]) => ({
+                          name: cat as string,
+                          value: count,
+                          fill: CATEGORY_COLORS[cat as string] || "#ec4899",
+                        }))}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={60}
+                        outerRadius={80}
+                      >
+                        <Tooltip />
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
                 </div>
-              ))}
-            </div>
+                <div className="mt-4 space-y-2">
+                  {topCategories.map(([cat, count]) => (
+                    <div key={cat} className="flex items-center justify-between text-sm">
+                      <span className="text-plum-600">{cat}</span>
+                      <Badge variant="secondary" className="text-[10px]">{count}</Badge>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
           </CardContent>
         </Card>
 

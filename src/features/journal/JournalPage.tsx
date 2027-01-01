@@ -182,9 +182,9 @@ export const JournalPage: React.FC = () => {
       {viewMode === "list" ? (
         <div className="space-y-4">
           {/* Search & Date filter */}
-          <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+          <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+            <div className="w-full sm:flex-1 relative">
+              <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400 z-10 pointer-events-none" />
               <Input
                 placeholder="Search entries..."
                 value={searchQuery}
@@ -192,12 +192,13 @@ export const JournalPage: React.FC = () => {
                 className="pl-10"
               />
             </div>
-            <Input
-              type="date"
-              value={selectedDate || ""}
-              onChange={(e) => setSelectedDate(e.target.value || null)}
-              className="w-48"
-            />
+            <div className="w-full sm:w-48 shrink-0">
+              <Input
+                type="date"
+                value={selectedDate || ""}
+                onChange={(e) => setSelectedDate(e.target.value || null)}
+              />
+            </div>
           </div>
 
           {/* Entries list */}

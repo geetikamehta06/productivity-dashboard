@@ -68,8 +68,12 @@ export const DashboardShell: React.FC = () => {
         />
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <div className="max-w-6xl mx-auto">
-            <h1 className="text-3xl font-bold text-plum-900 serif mb-2">{sectionLabels[activeSection]}</h1>
-            <p className="text-muted text-sm mb-8">Welcome back to your personal planner.</p>
+            {activeSection === "dashboard" && (
+              <>
+                <h1 className="text-3xl font-bold text-plum-900 serif mb-2">{sectionLabels[activeSection]}</h1>
+                <p className="text-muted text-sm mb-8">Welcome back to your personal planner.</p>
+              </>
+            )}
             <Page />
           </div>
         </main>
@@ -295,6 +299,8 @@ const SettingsPage: React.FC = () => {
   const [exporting, setExporting] = useState(false)
   const [importing, setImporting] = useState(false)
   const [showAiSettings, setShowAiSettings] = useState(false)
+  const [draftUserName, setDraftUserName] = useState(userName)
+  const [nameSaved, setNameSaved] = useState(false)
   const [draftProvider, setDraftProvider] = useState<"gemini" | "openai" | "none">(aiSettings.provider)
   const [draftEnabled, setDraftEnabled] = useState(aiSettings.enabled)
   const [draftApiKey, setDraftApiKey] = useState(aiSettings.apiKey)
@@ -372,13 +378,36 @@ const SettingsPage: React.FC = () => {
 
       {/* User Name */}
       <div className="space-y-2">
-        <label className="block text-xs font-medium text-plum-700">Your name</label>
-        <input
-          type="text"
-          value={userName}
-          onChange={(e) => setUserName(e.target.value)}
-          className="w-full px-3 py-2 border border-plum-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-pink-500"
-        />
+        <div className="flex items-center justify-between">
+          <label className="block text-xs font-medium text-plum-700">Your name</label>
+          {nameSaved && <span className="text-xs text-emerald-600">Saved</span>}
+        </div>
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={draftUserName}
+            onChange={(e) => {
+              setDraftUserName(e.target.value)
+              setNameSaved(false)
+            }}
+            placeholder="Enter your name"
+            className="flex-1 px-3 py-2 border border-plum-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-pink-500"
+          />
+          <Button
+            type="button"
+            variant="pink"
+            size="sm"
+            onClick={() => {
+              const trimmed = draftUserName.trim()
+              if (!trimmed) return
+              setUserName(trimmed)
+              setNameSaved(true)
+              setTimeout(() => setNameSaved(false), 2000)
+            }}
+          >
+            Save
+          </Button>
+        </div>
       </div>
 
       {/* AI Companion Settings */}
