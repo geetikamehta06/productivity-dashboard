@@ -58,7 +58,6 @@ export const ResearchPage: React.FC = () => {
   const [editingBookmarkId, setEditingBookmarkId] = useState<string | null>(null)
   const [bookmarkSource, setBookmarkSource] = useState<"search" | "manual" | "saved">("manual")
   const [newTag, setNewTag] = useState("")
-  const [searchProvider, setSearchProvider] = useState<"serper" | "brave" | "google">("serper")
 
   const form = useForm<BookmarkFormValues>({
     defaultValues: {
@@ -84,7 +83,7 @@ export const ResearchPage: React.FC = () => {
     setIsSearching(true)
     setSearchError(null)
     try {
-      const results = await webSearch(searchQuery, searchProvider)
+      const results = await webSearch(searchQuery)
       setSearchResults(results)
     } catch (err: any) {
       setSearchError(err.message === "SEARCH_API_KEY_NOT_CONFIGURED"
@@ -178,7 +177,7 @@ export const ResearchPage: React.FC = () => {
               <h3 className="text-sm font-medium text-amber-800">Web search not configured</h3>
               <p className="text-xs text-amber-700 mt-1">
                 Add <code className="bg-amber-200 px-1.5 py-0.5 rounded">VITE_SEARCH_API_KEY</code> to your <code>.env</code> file
-                (Serper, Brave, or Google CSE) to enable internet search. Saved bookmarks work offline without an API key.
+                (Serper) to enable internet search. Saved bookmarks work offline without an API key.
               </p>
             </div>
           </div>
@@ -208,8 +207,6 @@ export const ResearchPage: React.FC = () => {
         <SearchSection
           query={searchQuery}
           setQuery={setSearchQuery}
-          provider={searchProvider}
-          setProvider={setSearchProvider}
           isSearching={isSearching}
           error={searchError}
           onSearch={handleSearch}
@@ -335,8 +332,6 @@ export const ResearchPage: React.FC = () => {
 interface SearchSectionProps {
   query: string
   setQuery: (v: string) => void
-  provider: "serper" | "brave" | "google"
-  setProvider: (p: "serper" | "brave" | "google") => void
   isSearching: boolean
   error: string | null
   onSearch: (e: React.FormEvent) => void
@@ -348,8 +343,6 @@ interface SearchSectionProps {
 const SearchSection: React.FC<SearchSectionProps> = ({
   query,
   setQuery,
-  provider,
-  setProvider,
   isSearching,
   error,
   onSearch,
@@ -386,23 +379,6 @@ const SearchSection: React.FC<SearchSectionProps> = ({
             Search requires an API key. Bookmarks still work offline.
           </p>
         )}
-        <div className="flex items-center gap-3 text-xs">
-          <span className="text-muted">Provider:</span>
-          {["serper", "brave", "google"].map((p) => (
-            <button
-              key={p}
-              onClick={() => setProvider(p as any)}
-              className={cn(
-                "px-2 py-1 rounded text-xs transition-colors",
-                provider === p
-                  ? "bg-pink-500 text-white"
-                  : "text-plum-500 hover:bg-pink-50"
-              )}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
       </form>
 
       {error && (
