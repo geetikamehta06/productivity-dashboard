@@ -277,8 +277,16 @@ export const JournalPage: React.FC = () => {
 
       {/* Entry Modal */}
       <Modal isOpen={showEntry} onClose={() => setShowEntry(false)} title={editingId ? "Edit Entry" : "New Journal Entry"}>
-        <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-5 max-h-[60vh] overflow-y-auto">
-          <div className="grid grid-cols-2 gap-4">
+        <form
+          onSubmit={form.handleSubmit(handleSubmit)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.target as HTMLElement).dataset.tagInput === "true") {
+              e.preventDefault()
+            }
+          }}
+          className="space-y-5 max-h-[70vh] overflow-y-auto overflow-x-hidden pr-1"
+        >
+          <div className="space-y-4">
             <Input
               label="Title"
               placeholder="Dear journal..."
@@ -373,7 +381,7 @@ export const JournalPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-4">
             <TagInput
               label="Tags"
               value={form.watch("tags") || []}
@@ -466,14 +474,14 @@ const SelectMood: React.FC<MoodOptionProps> = ({ value, onChange }) => {
   return (
     <div className="space-y-1">
       <label className="block text-xs font-medium text-plum-700">Mood</label>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {MOODS.map((mood) => (
           <button
             key={mood}
             type="button"
             onClick={() => onChange(mood)}
             className={cn(
-              "flex-1 py-2 rounded-lg text-xs font-medium border transition-colors",
+              "px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors",
               value === mood
                 ? "bg-pink-50 text-pink-700 border-pink-200"
                 : "bg-white text-plum-600 border-plum-200 hover:bg-pink-50"
@@ -496,35 +504,50 @@ interface TagInputProps {
 
 const TagInput: React.FC<TagInputProps> = ({ label, value, onAdd, onRemove }) => {
   const [input, setInput] = useState("")
+  const handleAdd = () => {
+    if (!input.trim()) return
+    onAdd(input)
+    setInput("")
+  }
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <label className="block text-xs font-medium text-plum-700">{label}</label>
-      <div className="flex gap-1">
+      <div className="flex flex-wrap items-center gap-1.5">
         {value.map((tag, i) => (
-          <span key={i} className="flex items-center gap-1.5 rounded-full border border-plum-200 bg-pink-50 text-plum-700 px-2 py-1 text-xs">
+          <span key={i} className="inline-flex items-center gap-1.5 rounded-full border border-plum-200 bg-pink-50 text-plum-700 px-2.5 py-1 text-xs">
             {tag}
             <button
               type="button"
               onClick={() => onRemove(i)}
-              className="ml-1 hover:text-pink-600"
+              className="ml-0.5 hover:text-pink-600"
             >
               ×
             </button>
           </span>
         ))}
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault()
-              onAdd(input)
-              setInput("")
-            }
-          }}
-          placeholder="+ add"
-          className="flex-1 px-2 py-1.5 text-xs border border-plum-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-pink-500"
-        />
+        <div className="flex items-center gap-1.5 flex-1 min-w-[140px]">
+          <input
+            data-tag-input="true"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault()
+                e.stopPropagation()
+                handleAdd()
+              }
+            }}
+            placeholder="+ add & press Enter"
+            className="flex-1 min-w-0 px-2.5 py-1.5 text-xs border border-plum-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-pink-500"
+          />
+          <button
+            type="button"
+            onClick={handleAdd}
+            className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-plum-200 text-plum-700 hover:bg-pink-50"
+          >
+            Add
+          </button>
+        </div>
       </div>
     </div>
   )
